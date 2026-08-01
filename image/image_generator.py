@@ -1,9 +1,26 @@
+import base64
+import binascii
 import requests
 import os 
-from langchain.chains import LLMChain
-from langchain.prompts import PromptTemplate
-from langchain_community.utilities.dalle_image_generator import DallEAPIWrapper
-from langchain_openai import OpenAI
+
+
+def save_image_reference(image_reference, path):
+    if image_reference.startswith(("http://", "https://")):
+        response = requests.get(image_reference, timeout=60)
+        response.raise_for_status()
+        image_content = response.content
+    else:
+        encoded = image_reference.split(",", 1)[-1] if image_reference.startswith("data:") else image_reference
+        try:
+            image_content = base64.b64decode("".join(encoded.split()), validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError("Invalid base64 image response") from exc
+
+    with open(path, "wb") as file:
+        file.write(image_content)
+    return path
+
+
 def get_image_openai(client,image_model,prompt,path):
 
     path = os.path.join(path,'dalle3.png')
@@ -16,33 +33,14 @@ def get_image_openai(client,image_model,prompt,path):
         )
     image_url = response.data[0].url
 
-    # 发送 HTTP 请求并获取响应
-    response = requests.get(image_url)
-
-    # 确保请求成功
-    if response.status_code == 200:
-        # 替换为你想保存的文件路径
-        with open(path, 'wb') as file:
-            file.write(response.content)
-        print("图片内容生成成功")
-        return path
-    else:
-        print("下载失败，状态码：", response.status_code)
+    saved_path = save_image_reference(image_url, path)
+    print("图片内容生成成功")
+    return saved_path
 
 def get_image_langchain(client,prompt,path):
 
-    path = os.path.join(path,'dalle3.png')
+    path = os.path.join(path,'generated_image.png')
     
     image_url = client.get_image(prompt)
 
-    # 发送 HTTP 请求并获取响应
-    response = requests.get(image_url)
-
-    # 确保请求成功
-    if response.status_code == 200:
-        # 替换为你想保存的文件路径
-        with open(path, 'wb') as file:
-            file.write(response.content)
-        return path
-    else:
-        print("下载失败，状态码：", response.status_code)
+    return save_image_reference(image_url, path)
