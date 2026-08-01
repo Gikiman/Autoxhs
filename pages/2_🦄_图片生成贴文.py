@@ -1,7 +1,12 @@
 import streamlit as st
 import datetime
 from xhs import DataFetchError
-from config.settings import text_models,image_models
+from config.settings import (
+    image_models,
+    minimax_image_endpoints,
+    minimax_image_models,
+    text_models,
+)
 from dotenv import load_dotenv
 from time import sleep
 from api.xhs_api import QRCode_sign_streamlit,cookie_sign,create_client
@@ -59,12 +64,21 @@ def create_langchain_client():
     if 'openai_api_key' in st.session_state and 'text_model' in st.session_state \
         and 'image_model' in st.session_state:
         # 创建新的LangChainClient实例
-        
+        selected_image_model = st.session_state.image_model
+        image_api_key = (
+            st.session_state.get('minimax_api_key')
+            if selected_image_model in minimax_image_models
+            else st.session_state.openai_api_key
+        )
+        image_region = st.session_state.get('minimax_image_region', 'Global')
+
         st.session_state.langchain_client = LangChainClient(
             st.session_state.openai_api_key,
             st.session_state.image_model,
             st.session_state.text_model,
-            st.session_state.tools
+            st.session_state.tools,
+            image_api_key=image_api_key,
+            image_endpoint=minimax_image_endpoints.get(image_region),
         ) 
         
     st.session_state.title_list = []  
@@ -154,6 +168,20 @@ with st.sidebar:
             on_change=create_langchain_client,
             key='image_model'
         )
+
+        if image_model in minimax_image_models:
+            st.text_input(
+                'MiniMax API Key',
+                type='password',
+                on_change=create_langchain_client,
+                key='minimax_api_key',
+            )
+            st.selectbox(
+                'MiniMax Region',
+                list(minimax_image_endpoints.keys()),
+                on_change=create_langchain_client,
+                key='minimax_image_region',
+            )
             
         categoryList = ["自动选择"]+list(categoryTranslations.keys())
         category = st.selectbox(
@@ -297,5 +325,3 @@ with col1:
                 
                 save_post_to_file(note_data, st.session_state.save_path)
             st.success('贴文已发布! ')
-        
-        

@@ -8,16 +8,27 @@ from langchain_community.utilities.dalle_image_generator import DallEAPIWrapper
 from langchain.chains.router.llm_router import LLMRouterChain,RouterOutputParser
 from langchain_core.runnables import RunnableParallel
 from langchain.chains.router.multi_prompt_prompt import MULTI_PROMPT_ROUTER_TEMPLATE
+from api.minimax_api import MiniMaxImageClient
 from config.category import categoryInfos
+from config.settings import minimax_image_models
 from utils import convert_to_base64
 import json
 import asyncio
 class LangChainClient:
-    def __init__(self, api_key,image_model = "dall-e-3" ,text_model="gpt-4-0125-preview", tools=None):
+    def __init__(
+        self,
+        api_key,
+        image_model="dall-e-3",
+        text_model="gpt-4-0125-preview",
+        tools=None,
+        image_api_key=None,
+        image_endpoint=None,
+    ):
         self.api_key = api_key
         self.image_model = image_model
         self.text_model = text_model
-        
+        self.image_api_key = image_api_key
+        self.image_endpoint = image_endpoint
         self.tools = tools
 
         # Initialize the Conversation Buffer Memory
@@ -49,9 +60,21 @@ class LangChainClient:
         return response
         
     def get_image(self,prompt):
-        
+        if self.image_model in minimax_image_models:
+            client = MiniMaxImageClient(
+                api_key=self.image_api_key,
+                endpoint=self.image_endpoint,
+            )
+            return client.generate(
+                model=self.image_model,
+                prompt=prompt,
+                aspect_ratio="1:1",
+                response_format="url",
+                n=1,
+                prompt_optimizer=True,
+            )[0]
+
         image_url = DallEAPIWrapper(model= self.image_model,api_key = self.api_key).run(prompt)
-   
         return image_url
     
     def process_memory(self):   
