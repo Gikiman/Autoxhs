@@ -1,7 +1,7 @@
 import streamlit as st
 import datetime
 from xhs import DataFetchError
-from config.settings import text_models,image_models
+from config.settings import OPENROUTER_M4, text_models, image_models
 from dotenv import load_dotenv
 from time import sleep
 from api.xhs_api import QRCode_sign_streamlit,cookie_sign,create_client
@@ -64,7 +64,8 @@ def create_langchain_client():
             st.session_state.openai_api_key,
             st.session_state.image_model,
             st.session_state.text_model,
-            st.session_state.tools
+            st.session_state.tools,
+            openrouter_api_key=st.session_state.get("openrouter_api_key"),
         ) 
         
     st.session_state.title_list = []  
@@ -147,6 +148,15 @@ with st.sidebar:
             key='text_model'
         )
         
+        if text_model == OPENROUTER_M4:
+            st.text_input(
+                "OpenRouter API Key",
+                type="password",
+                key="openrouter_api_key",
+                help="用于 MiniMax M4 文本生成。配图和照片识别使用 OpenAI API Key。",
+                on_change=create_langchain_client,
+            )
+
         image_model = st.selectbox(
             'Image Model', 
             image_models,
@@ -161,6 +171,10 @@ with st.sidebar:
                 key='category',
             )
 
+text_client = st.session_state.get("langchain_client")
+text_ready = bool(text_client and text_client.text_api_key)
+image_ready = bool(st.session_state.get("openai_api_key"))
+
 with col1:
     st.markdown("<h2 style='text-align: center; color: grey;'>📝 内容创作台</h2>", unsafe_allow_html=True)
     
@@ -170,13 +184,13 @@ with col1:
         st.markdown("### 🏷️ 标题生成", unsafe_allow_html=True)
         st.session_state.theme = st.text_input('输入您的贴文主题：',disabled = not st.session_state.user_logged_in)
 
-        if st.button("生成标题",disabled = len(st.session_state.theme)==0) and st.session_state.user_logged_in:
+        if st.button("生成标题", disabled=not st.session_state.theme or not text_ready) and st.session_state.user_logged_in:
             with st.spinner('请稍候，标题生成中...'):
                 st.session_state.title_generate_clicked = True
                 st.session_state.langchain_client.cleam_memory(0)
             
                 if st.session_state.category=="自动选择" :
-                    auto_selected_category = autoCategorize(st.session_state.theme, st.session_state.text_model,st.session_state.openai_api_key)
+                    auto_selected_category = autoCategorize(st.session_state.theme, st.session_state.text_model, text_client.text_api_key)
                     st.success('自动选择成功！类别为：{}'.format(auto_selected_category if auto_selected_category else "默认"))
                     print("Auto selected category is " + auto_selected_category if auto_selected_category else "No category selected")
                     if auto_selected_category in categoryTranslations.keys():
@@ -202,7 +216,11 @@ with col1:
             "可对标题进行修改",
             option,disabled=not option,
             )
-        if st.button("生成贴文",disabled = not st.session_state.selected_title) and st.session_state.title_generate_clicked:
+        if st.button(
+            "生成贴文",
+            disabled=not st.session_state.selected_title or not text_ready or not image_ready,
+            help="生成配图需要 OpenAI API Key。",
+        ) and st.session_state.title_generate_clicked:
             with st.spinner('请稍候，自动生成中...'):
                 st.session_state.content_generate_clicked = True
                 st.session_state.langchain_client.cleam_memory(2)

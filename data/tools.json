@@ -8,8 +8,9 @@
                 "type": "object",
                 "properties": {
                     "标题列表": {
-                        "type": "string",
-                        "description": "所需格式：元素为单个标题的python列表"
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "每一项为一个可供选择的标题"
                     }
                 },
                 "required": [
