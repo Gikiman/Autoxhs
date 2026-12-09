@@ -9,12 +9,29 @@ from langchain.chains.router.llm_router import LLMRouterChain,RouterOutputParser
 from langchain_core.runnables import RunnableParallel
 from langchain.chains.router.multi_prompt_prompt import MULTI_PROMPT_ROUTER_TEMPLATE
 from config.category import categoryInfos
+from config.settings import OPENROUTER_M4
 from utils import convert_to_base64
 import json
 import asyncio
+
+
+def text_chat_model(model, api_key):
+    if model == OPENROUTER_M4:
+        if not api_key:
+            raise ValueError("Enter an OpenRouter API key for MiniMax M4.")
+        return ChatOpenAI(
+            model=model,
+            api_key=api_key,
+            base_url="https://openrouter.ai/api/v1",
+            model_kwargs={"extra_body": {"provider": {"require_parameters": True}}},
+        )
+    return ChatOpenAI(model=model, api_key=api_key)
+
+
 class LangChainClient:
-    def __init__(self, api_key,image_model = "dall-e-3" ,text_model="gpt-4-0125-preview", tools=None):
+    def __init__(self, api_key,image_model = "dall-e-3" ,text_model="gpt-4-0125-preview", tools=None, openrouter_api_key=None):
         self.api_key = api_key
+        self.text_api_key = openrouter_api_key if text_model == OPENROUTER_M4 else api_key
         self.image_model = image_model
         self.text_model = text_model
         
@@ -36,7 +53,7 @@ class LangChainClient:
             HumanMessagePromptTemplate.from_template("{human_input}")
         ])
 
-        llm = ChatOpenAI(model=self.text_model,api_key = self.api_key).bind(tools=self.tools, tool_choice=tool_choice)
+        llm = text_chat_model(self.text_model, self.text_api_key).bind(tools=self.tools, tool_choice=tool_choice)
         # Initialize the LLM Chain
         llm_chain = LLMChain(
             llm=llm,
@@ -65,7 +82,7 @@ def autoCategorize(human_input,text_model,api_key):
         
     prompt_infos = categoryInfos
     
-    llm = ChatOpenAI(model=text_model,api_key = api_key)
+    llm = text_chat_model(text_model, api_key)
     
     destinations = [f"{p['name']}: {p['description']}" for p in prompt_infos]
     destinations_str = "\n".join(destinations)
@@ -86,7 +103,7 @@ def autoCategorize(human_input,text_model,api_key):
 
 def autoImageCategorize(image_description,text_model,api_key):
     
-    llm = ChatOpenAI(model=text_model,openai_api_key=api_key)   
+    llm = text_chat_model(text_model, api_key)
     # 1.先根据图片描述得到一个简化的故事概要 
     prompt = ChatPromptTemplate.from_messages(
         [
@@ -111,7 +128,7 @@ def autoImageCategorize(image_description,text_model,api_key):
     # 2.根据故事概要选择贴文类型
     prompt_infos = categoryInfos
     
-    llm = ChatOpenAI(model=text_model,api_key = api_key)
+    llm = text_chat_model(text_model, api_key)
     
     destinations = [f"{p['name']}: {p['description']}" for p in prompt_infos]
     destinations_str = "\n".join(destinations)

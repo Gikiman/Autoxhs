@@ -67,6 +67,7 @@ streamlit run Autoxhs.py
 ## Configuration
 - Prompt Customization: Modify generation prompts in the `data\prompt` folder using the LangGPT methodology.
 - Model Selection: Default models are `gpt-4-0125-preview` for text and `dall-e-3` for images. These can be selected in the app.
+- For MiniMax M4 text generation, select `minimax/minimax-m4` and enter an OpenRouter API key. It handles categories, titles and post text. For the theme workflow's DALL-E illustrations and the photo workflow's image descriptions, enter a separate OpenAI API key. [MiniMax M4 on OpenRouter](https://openrouter.ai/minimax/minimax-m4)
 
 ## 👏Supporters 
 
